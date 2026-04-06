@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,14 +16,16 @@ class Settings(BaseSettings):
     # Risk APIs
     zarq_mcp_url: str = "https://mcp.zarq.ai/mcp"
 
-    # World ID 4.0 — session proofs require rp_id + signing key
+    # World ID 4.0 — session proofs require app_id + rp_id + signing key
+    world_app_id: str = ""
     world_rp_id: str = ""
-    world_rp_signing_key: str = ""
+    world_rp_signing_key: SecretStr = SecretStr("")
 
-    # AgentKit / On-chain
-    world_chain_rpc_url: str = "https://worldchain-mainnet.g.alchemy.com/public"
+    # On-chain — defaults to local Anvil
+    world_chain_rpc_url: str = "http://127.0.0.1:8545"
+    chain_id: int = 31337
     agentbook_contract: str = "0xA23aB2712eA7BBa896930544C7d6636a96b944dA"
-    agent_wallet_private_key: str = ""
+    agent_wallet_private_key: SecretStr = SecretStr("")
 
 
 settings = Settings()
