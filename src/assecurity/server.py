@@ -239,12 +239,124 @@ async def identity_mode() -> dict:
         "mode": "production" if real else "dev",
         "simulate_available": not real,
         "rp_id": settings.world_rp_id if real else None,
+        "app_id": settings.world_app_id if real else None,
     }
 
 
 def _has_real_world_id_credentials() -> bool:
     rp_id = settings.world_rp_id
-    return bool(rp_id) and not rp_id.startswith("rp_staging") and rp_id != ""
+    signing_key = settings.world_rp_signing_key.get_secret_value()
+    return bool(rp_id) and not rp_id.startswith("rp_staging") and bool(signing_key)
+
+
+# ── AgentKit test endpoints (dev only) ────────────────────────
+
+
+@app.post("/agentkit/test-sign")
+async def agentkit_test_sign() -> dict:
+    """Sign a SIWE message with the agent wallet — proves round-trip AgentKit signing."""
+    from assecurity.identity.agentkit import sign_agentkit_message
+
+    try:
+        result = sign_agentkit_message(
+            domain="localhost:8000",
+            uri="http://localhost:8000/guard/start",
+            chain_id=settings.chain_id,
+        )
+        return {"ok": True, **result}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class AgentKitVerifyRequest(BaseModel):
+    agentkit: str
+
+
+@app.post("/agentkit/test-verify")
+async def agentkit_test_verify(req: AgentKitVerifyRequest) -> dict:
+    """Verify an AgentKit-signed payload — proves signing round-trip works.
+
+    Runs parse + validate + signature check (skips AgentBook lookup,
+    which requires the agent to be registered on-chain).
+    """
+    from assecurity.identity.agentkit import (
+        parse_agentkit_header,
+        validate_agentkit_message,
+        verify_agentkit_signature,
+    )
+
+    try:
+        payload = parse_agentkit_header(req.agentkit)
+    except Exception as e:
+        raise HTTPException(400, f"Invalid agentkit payload: {e}")
+
+    validation = validate_agentkit_message(payload, "http://localhost:8000/guard/start")
+    if not validation["valid"]:
+        return {"valid": False, "step": "validate", "error": validation["error"]}
+
+    sig_check = verify_agentkit_signature(payload)
+    if not sig_check["valid"]:
+        return {"valid": False, "step": "signature", "error": sig_check["error"]}
+
+    return {
+        "valid": True,
+        "address": sig_check["address"],
+        "domain": payload.get("domain"),
+        "nonce": payload.get("nonce"),
+        "note": "AgentBook lookup skipped (local test — agent not registered on-chain)",
+    }
+
+
+# ── Transaction test endpoint (dev / Anvil only) ─────────────
+
+
+class TxTestRequest(BaseModel):
+    token_address: str
+    to: str
+    amount_wei: int
+
+
+@app.post("/tx/test-sign")
+async def tx_test_sign(req: TxTestRequest) -> dict:
+    """Build and sign an ERC-20 transfer. Does NOT broadcast."""
+    from assecurity.execution.builder import build_and_sign_transfer
+
+    try:
+        result = build_and_sign_transfer(
+            to=req.to,
+            amount_wei=req.amount_wei,
+            token_address=req.token_address,
+        )
+        return {"ok": True, **result}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(500, f"Transaction build failed: {e}")
+
+
+@app.post("/tx/test-broadcast")
+async def tx_test_broadcast(req: TxTestRequest) -> dict:
+    """Build, sign, AND broadcast to the connected chain (Anvil only)."""
+    from assecurity.execution.builder import (
+        broadcast_transaction,
+        build_and_sign_transfer,
+    )
+
+    try:
+        signed = build_and_sign_transfer(
+            to=req.to,
+            amount_wei=req.amount_wei,
+            token_address=req.token_address,
+        )
+        receipt = broadcast_transaction(signed["signed_tx_hex"])
+        return {"ok": True, "signed": signed, "receipt": receipt}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        raise HTTPException(500, f"Transaction failed: {e}")
+
+
+# ── Static files & entry point ───────────────────────────────
 
 
 @app.get("/")
