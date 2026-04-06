@@ -27,3 +27,6 @@ models/
 .vscode/
 
 wav2vec2_checkpoints/
+
+out/
+cache/
