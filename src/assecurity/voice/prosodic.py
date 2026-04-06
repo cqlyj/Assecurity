@@ -9,7 +9,19 @@ import librosa
 import numpy as np
 
 
-FILLER_WORDS = {"um", "uh", "uhm", "erm", "er", "like", "you know", "i mean", "basically", "actually", "right"}
+FILLER_WORDS = {
+    "um",
+    "uh",
+    "uhm",
+    "erm",
+    "er",
+    "like",
+    "you know",
+    "i mean",
+    "basically",
+    "actually",
+    "right",
+}
 
 
 @dataclass
@@ -36,7 +48,7 @@ def extract_prosodic_features(
         duration = len(y) / sr
 
     # Pitch (F0) via pYIN
-    f0, voiced_flag, voiced_prob = librosa.pyin(y, fmin=50, fmax=500, sr=sr)
+    f0, _, _ = librosa.pyin(y, fmin=50, fmax=500, sr=sr)
     f0_valid = f0[~np.isnan(f0)] if f0 is not None else np.array([])
     pitch_mean = float(np.mean(f0_valid)) if len(f0_valid) > 0 else 0.0
     pitch_std = float(np.std(f0_valid)) if len(f0_valid) > 0 else 0.0
@@ -50,7 +62,7 @@ def extract_prosodic_features(
     frame_length = 2048
     hop_length = 512
     frames = librosa.util.frame(y, frame_length=frame_length, hop_length=hop_length)
-    frame_energy = np.sqrt(np.mean(frames ** 2, axis=0))
+    frame_energy = np.sqrt(np.mean(frames**2, axis=0))
     threshold = np.percentile(frame_energy, 20) * 1.5
     silence_frames = frame_energy < threshold
     frame_duration = hop_length / sr
@@ -86,7 +98,10 @@ def extract_prosodic_features(
         speech_duration = word_timestamps[-1]["end"] - word_timestamps[0]["start"]
         speech_rate = word_count / speech_duration if speech_duration > 0 else 0.0
 
-        gaps = [word_timestamps[i + 1]["start"] - word_timestamps[i]["end"] for i in range(len(word_timestamps) - 1)]
+        gaps = [
+            word_timestamps[i + 1]["start"] - word_timestamps[i]["end"]
+            for i in range(len(word_timestamps) - 1)
+        ]
         rate_variability = float(np.std(gaps)) if gaps else 0.0
     elif transcript and duration > 0:
         words = transcript.split()

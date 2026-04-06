@@ -15,12 +15,15 @@ _TIMEOUT = httpx.Timeout(15.0, connect=10.0)
 
 # ── DexScreener (free, no auth, 300 req/min) ────────────────
 
+
 @tool
 async def dexscreener_token(address: str) -> dict:
     """Fetch real-time DEX pair data for a token: liquidity, volume, price change, market cap."""
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-            r = await client.get(f"https://api.dexscreener.com/latest/dex/tokens/{address}")
+            r = await client.get(
+                f"https://api.dexscreener.com/latest/dex/tokens/{address}"
+            )
             r.raise_for_status()
             data = r.json()
     except httpx.HTTPError as e:
@@ -49,6 +52,7 @@ async def dexscreener_token(address: str) -> dict:
 
 
 # ── Honeypot.is (free, no key) ──────────────────────────────
+
 
 @tool
 async def honeypot_check(address: str, chain_id: int = 1) -> dict:
@@ -88,50 +92,8 @@ async def honeypot_check(address: str, chain_id: int = 1) -> dict:
     }
 
 
-# ── CoinGecko Public API (free, no key, 10-30 req/min) ──────
-
-@tool
-async def coingecko_token(coin_id: str) -> dict:
-    """Fetch market data for an established token by CoinGecko ID: market cap, volume, age, community."""
-    try:
-        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-            r = await client.get(
-                f"https://api.coingecko.com/api/v3/coins/{coin_id}",
-                params={
-                    "localization": "false",
-                    "tickers": "false",
-                    "market_data": "true",
-                    "community_data": "true",
-                    "developer_data": "false",
-                    "sparkline": "false",
-                },
-            )
-            r.raise_for_status()
-            data = r.json()
-    except httpx.HTTPError as e:
-        return {"error": f"coingecko_http_error: {e}", "source": "coingecko"}
-
-    md = data.get("market_data", {})
-    return {
-        "source": "coingecko",
-        "id": data.get("id", ""),
-        "name": data.get("name", ""),
-        "symbol": data.get("symbol", ""),
-        "market_cap_usd": md.get("market_cap", {}).get("usd", 0),
-        "total_volume_usd": md.get("total_volume", {}).get("usd", 0),
-        "price_change_24h_pct": md.get("price_change_percentage_24h", 0),
-        "price_change_7d_pct": md.get("price_change_percentage_7d", 0),
-        "price_change_30d_pct": md.get("price_change_percentage_30d", 0),
-        "ath_change_pct": md.get("ath_change_percentage", {}).get("usd", 0),
-        "genesis_date": data.get("genesis_date", ""),
-        "sentiment_up": data.get("sentiment_votes_up_percentage", 0),
-        "sentiment_down": data.get("sentiment_votes_down_percentage", 0),
-        "watchlist_users": data.get("watchlist_portfolio_users", 0),
-        "coingecko_score": data.get("coingecko_score", 0),
-    }
-
-
 # ── ZARQ MCP (free during Early Access, no auth) ────────────
+
 
 @tool
 async def zarq_safety_check(token: str) -> dict:
@@ -161,11 +123,19 @@ async def _zarq_call_inner(url: str, tool_name: str, arguments: dict) -> dict:
         # Initialize MCP session
         init_resp = await client.post(
             url,
-            json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"capabilities": {}}},
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"capabilities": {}},
+            },
             headers={"Content-Type": "application/json"},
         )
         if init_resp.status_code != 200:
-            return {"error": f"zarq_init_failed: {init_resp.status_code}", "source": "zarq"}
+            return {
+                "error": f"zarq_init_failed: {init_resp.status_code}",
+                "source": "zarq",
+            }
 
         # Call the tool
         call_resp = await client.post(
@@ -179,7 +149,10 @@ async def _zarq_call_inner(url: str, tool_name: str, arguments: dict) -> dict:
             headers={"Content-Type": "application/json"},
         )
         if call_resp.status_code != 200:
-            return {"error": f"zarq_call_failed: {call_resp.status_code}", "source": "zarq"}
+            return {
+                "error": f"zarq_call_failed: {call_resp.status_code}",
+                "source": "zarq",
+            }
 
         result = call_resp.json()
         content = result.get("result", {}).get("content", [])
@@ -193,6 +166,7 @@ async def _zarq_call_inner(url: str, tool_name: str, arguments: dict) -> dict:
 
 
 # ── Composite assessment ─────────────────────────────────────
+
 
 async def assess_token_risk(token_address: str, chain_id: str = "1") -> RiskAssessment:
     """Run all available risk tools and compute composite score."""
@@ -210,7 +184,10 @@ async def assess_token_risk(token_address: str, chain_id: str = "1") -> RiskAsse
 
     await asyncio.gather(
         _safe("dexscreener", dexscreener_token.ainvoke({"address": token_address})),
-        _safe("honeypot", honeypot_check.ainvoke({"address": token_address, "chain_id": chain_int})),
+        _safe(
+            "honeypot",
+            honeypot_check.ainvoke({"address": token_address, "chain_id": chain_int}),
+        ),
         _safe("zarq_safety", zarq_safety_check.ainvoke({"token": token_address})),
         _safe("zarq_rating", zarq_rating.ainvoke({"token": token_address})),
     )
