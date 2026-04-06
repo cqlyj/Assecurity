@@ -134,4 +134,46 @@ else
 fi
 
 echo
+
+# ── 7. Anvil transaction test ────────────────────────────────
+blue "7. Transaction test (requires Anvil + agent wallet)"
+dim "   POST /tx/test-sign"
+TX_SIGN=$(curl -s -X POST "$BASE/tx/test-sign" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "token_address": "0x0000000000000000000000000000000000000001",
+    "to": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+    "amount_wei": 1000000000000000000
+  }' 2>/dev/null || true)
+
+if echo "$TX_SIGN" | python3 -c "import sys,json; d=json.load(sys.stdin); assert d.get('ok')" 2>/dev/null; then
+  TX_HASH=$(echo "$TX_SIGN" | python3 -c "import sys,json; print(json.load(sys.stdin).get('tx_hash',''))")
+  green "   Signed tx hash: $TX_HASH"
+  dim "   (not broadcast — use /tx/test-broadcast to send to Anvil)"
+else
+  dim "   Skipped — no agent wallet configured or Anvil not running."
+fi
+
+echo
+
+# ── 8. AgentKit round-trip test ──────────────────────────────
+blue "8. AgentKit signing round-trip (requires agent wallet)"
+dim "   POST /agentkit/test-sign"
+AK_SIGN=$(curl -s -X POST "$BASE/agentkit/test-sign" 2>/dev/null || true)
+
+if echo "$AK_SIGN" | python3 -c "import sys,json; d=json.load(sys.stdin); assert d.get('ok')" 2>/dev/null; then
+  AK_PAYLOAD=$(echo "$AK_SIGN" | python3 -c "import sys,json; print(json.load(sys.stdin)['agentkit'])")
+  AK_ADDR=$(echo "$AK_SIGN" | python3 -c "import sys,json; print(json.load(sys.stdin)['address'])")
+  green "   Signed by: $AK_ADDR"
+
+  dim "   POST /agentkit/test-verify"
+  AK_VERIFY=$(curl -s -X POST "$BASE/agentkit/test-verify" \
+    -H "Content-Type: application/json" \
+    -d "{\"agentkit\": \"$AK_PAYLOAD\"}" 2>/dev/null || true)
+  echo "   Verify result: $AK_VERIFY"
+else
+  dim "   Skipped — no agent wallet configured."
+fi
+
+echo
 blue "Done!"
