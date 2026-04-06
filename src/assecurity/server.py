@@ -185,11 +185,19 @@ async def verify_identity(req: IdentityProofRequest) -> dict:
 
 @app.post("/guard/{session_id}/verify-simulate")
 async def guard_verify_simulate(session_id: str, req: SimulateVerifyRequest) -> dict:
-    """Simulate World ID 4.0 session proof for local testing.
+    """Simulate World ID 4.0 session proof — ONLY available when real credentials are not configured.
 
-    In production this would go through IDKit → /identity/verify → /guard/{id}/identity.
-    For testing, we generate a deterministic session_id and load/create reputation.
+    When WORLD_RP_ID is set to a real value, this endpoint is disabled.
+    This exists so you can test the full flow locally without the World App,
+    but it is NOT a bypass — production deployments must configure real credentials.
     """
+    if _has_real_world_id_credentials():
+        raise HTTPException(
+            403,
+            "Simulation disabled — real World ID credentials are configured. "
+            "Use the real verification flow via IDKit 4.x.",
+        )
+
     from assecurity.identity.reputation import load_human_profile
 
     session = load_session(session_id)
@@ -208,19 +216,35 @@ async def guard_verify_simulate(session_id: str, req: SimulateVerifyRequest) -> 
 
     append_audit(
         session_id,
-        "world_id_verified",
+        "world_id_simulated",
         {
             "world_session_id": world_sid,
             "reputation_score": profile.reputation_score,
             "risk_budget_remaining": profile.risk_budget_remaining,
             "protocol_version": "4.0",
-            "proof_type": "session_proof",
             "simulated": True,
+            "warning": "DEV MODE — not a real World ID proof",
         },
     )
 
     save_session(session_id, session)
-    return {"session_id": session_id, **session}
+    return {"session_id": session_id, "simulated": True, **session}
+
+
+@app.get("/identity/mode")
+async def identity_mode() -> dict:
+    """Tell the frontend whether real World ID is configured or we're in dev mode."""
+    real = _has_real_world_id_credentials()
+    return {
+        "mode": "production" if real else "dev",
+        "simulate_available": not real,
+        "rp_id": settings.world_rp_id if real else None,
+    }
+
+
+def _has_real_world_id_credentials() -> bool:
+    rp_id = settings.world_rp_id
+    return bool(rp_id) and not rp_id.startswith("rp_staging") and rp_id != ""
 
 
 @app.get("/")
