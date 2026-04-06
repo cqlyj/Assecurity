@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
@@ -52,6 +53,7 @@ def _parse_json_from_llm(text: str) -> Any:
 
 # ── Node: Risk Assessment ────────────────────────────────────
 
+
 async def risk_assessment_node(state: GuardState) -> dict:
     from assecurity.tools.risk import assess_token_risk
 
@@ -60,11 +62,15 @@ async def risk_assessment_node(state: GuardState) -> dict:
         chain_id=state.get("chain_id", "1"),
     )
 
-    append_audit(state["session_id"], "risk_assessed", {
-        "risk_level": assessment.risk_level.value,
-        "risk_score": assessment.risk_score,
-        "factors_count": len(assessment.factors),
-    })
+    append_audit(
+        state["session_id"],
+        "risk_assessed",
+        {
+            "risk_level": assessment.risk_level.value,
+            "risk_score": assessment.risk_score,
+            "factors_count": len(assessment.factors),
+        },
+    )
 
     return {
         "risk_level": assessment.risk_level.value,
@@ -75,17 +81,25 @@ async def risk_assessment_node(state: GuardState) -> dict:
 
 # ── Node: Question Generation ────────────────────────────────
 
+
 async def question_generation_node(state: GuardState) -> dict:
     llm = _get_llm()
 
-    factors_text = "\n".join(
-        f"- [{f['category']}] {f['detail']} (severity: {f['severity']:.1f})"
-        for f in state.get("risk_factors", [])
-    ) or "No specific factors identified."
+    factors_text = (
+        "\n".join(
+            f"- [{f['category']}] {f['detail']} (severity: {f['severity']:.1f})"
+            for f in state.get("risk_factors", [])
+        )
+        or "No specific factors identified."
+    )
 
     user_msg = QUESTION_GENERATION_USER.format(
         risk_level=state.get("risk_level", "HIGH"),
-        token_name=state.get("risk_factors", [{}])[0].get("detail", "Unknown") if state.get("risk_factors") else "Unknown",
+        token_name=(
+            state.get("risk_factors", [{}])[0].get("detail", "Unknown")
+            if state.get("risk_factors")
+            else "Unknown"
+        ),
         token_symbol="",
         token_address=state.get("token_address", ""),
         action_type=state.get("action_type", "swap"),
@@ -94,19 +108,33 @@ async def question_generation_node(state: GuardState) -> dict:
         risk_factors=factors_text,
     )
 
-    response = await llm.ainvoke([
-        SystemMessage(content=QUESTION_GENERATION_SYSTEM),
-        HumanMessage(content=user_msg),
-    ])
+    response = await llm.ainvoke(
+        [
+            SystemMessage(content=QUESTION_GENERATION_SYSTEM),
+            HumanMessage(content=user_msg),
+        ]
+    )
 
     try:
         questions = _parse_json_from_llm(response.content)
     except (json.JSONDecodeError, ValueError) as e:
         log.warning("Failed to parse questions from LLM: %s", e)
         questions = [
-            {"id": 1, "category": "risk_aware", "text": "What are the specific risks you see with this token?"},
-            {"id": 2, "category": "strategic", "text": "What is your exit strategy if the price drops significantly?"},
-            {"id": 3, "category": "personal", "text": "What is the maximum amount you are prepared to lose entirely?"},
+            {
+                "id": 1,
+                "category": "risk_aware",
+                "text": "What are the specific risks you see with this token?",
+            },
+            {
+                "id": 2,
+                "category": "strategic",
+                "text": "What is your exit strategy if the price drops significantly?",
+            },
+            {
+                "id": 3,
+                "category": "personal",
+                "text": "What is the maximum amount you are prepared to lose entirely?",
+            },
         ]
 
     append_audit(state["session_id"], "questions_generated", {"count": len(questions)})
@@ -115,6 +143,7 @@ async def question_generation_node(state: GuardState) -> dict:
 
 
 # ── Node: Voice Processing ───────────────────────────────────
+
 
 async def voice_processing_node(state: GuardState) -> dict:
     from assecurity.tools.voice import get_voice_profile
@@ -125,11 +154,15 @@ async def voice_processing_node(state: GuardState) -> dict:
 
     profile = get_voice_profile(audio_path)
 
-    append_audit(state["session_id"], "voice_processed", {
-        "duration": profile.duration_seconds,
-        "emotion": profile.emotion_label,
-        "filler_count": profile.filler_count,
-    })
+    append_audit(
+        state["session_id"],
+        "voice_processed",
+        {
+            "duration": profile.duration_seconds,
+            "emotion": profile.emotion_label,
+            "filler_count": profile.filler_count,
+        },
+    )
 
     return {
         "transcript": profile.transcript,
@@ -138,6 +171,7 @@ async def voice_processing_node(state: GuardState) -> dict:
 
 
 # ── Node: Answer Evaluation ─────────────────────────────────
+
 
 async def answer_evaluation_node(state: GuardState) -> dict:
     llm = _get_llm()
@@ -163,10 +197,12 @@ async def answer_evaluation_node(state: GuardState) -> dict:
         duration_seconds=vp.get("duration_seconds", 0),
     )
 
-    response = await llm.ainvoke([
-        SystemMessage(content=ANSWER_EVALUATION_SYSTEM),
-        HumanMessage(content=user_msg),
-    ])
+    response = await llm.ainvoke(
+        [
+            SystemMessage(content=ANSWER_EVALUATION_SYSTEM),
+            HumanMessage(content=user_msg),
+        ]
+    )
 
     try:
         evaluation = _parse_json_from_llm(response.content)
@@ -183,10 +219,19 @@ async def answer_evaluation_node(state: GuardState) -> dict:
             "bot_suspicion": 0.0,
         }
 
-    total = evaluation.get("total_score", sum(
-        evaluation.get(d, 0) for d in
-        ["conceptual_clarity", "risk_awareness", "specificity", "consistency", "vocal_confidence"]
-    ))
+    total = evaluation.get(
+        "total_score",
+        sum(
+            evaluation.get(d, 0)
+            for d in [
+                "conceptual_clarity",
+                "risk_awareness",
+                "specificity",
+                "consistency",
+                "vocal_confidence",
+            ]
+        ),
+    )
 
     dimension_scores = {
         "conceptual_clarity": evaluation.get("conceptual_clarity", 0),
@@ -196,11 +241,15 @@ async def answer_evaluation_node(state: GuardState) -> dict:
         "vocal_confidence": evaluation.get("vocal_confidence", 0),
     }
 
-    append_audit(state["session_id"], "answer_evaluated", {
-        "understanding_score": total,
-        "dimension_scores": dimension_scores,
-        "bot_suspicion": evaluation.get("bot_suspicion", 0),
-    })
+    append_audit(
+        state["session_id"],
+        "answer_evaluated",
+        {
+            "understanding_score": total,
+            "dimension_scores": dimension_scores,
+            "bot_suspicion": evaluation.get("bot_suspicion", 0),
+        },
+    )
 
     return {
         "understanding_score": float(total),
@@ -210,6 +259,7 @@ async def answer_evaluation_node(state: GuardState) -> dict:
 
 
 # ── Node: Decision ───────────────────────────────────────────
+
 
 async def decision_node(state: GuardState) -> dict:
     from assecurity.decision.engine import compute_decision
@@ -223,11 +273,15 @@ async def decision_node(state: GuardState) -> dict:
         amount=state.get("amount", 0.0),
     )
 
-    append_audit(state["session_id"], "decision_made", {
-        "action": permission.action.value,
-        "max_amount": permission.limits.max_amount,
-        "warnings": permission.warnings,
-    })
+    append_audit(
+        state["session_id"],
+        "decision_made",
+        {
+            "action": permission.action.value,
+            "max_amount": permission.limits.max_amount,
+            "warnings": permission.warnings,
+        },
+    )
 
     return {
         "decision": permission.action.value,
@@ -238,13 +292,8 @@ async def decision_node(state: GuardState) -> dict:
 
 # ── Node: Execution ──────────────────────────────────────────
 
+
 async def execution_node(state: GuardState) -> dict:
-    decision = state.get("decision", "BLOCK")
-
-    if decision == "BLOCK":
-        append_audit(state["session_id"], "execution_blocked", {"reason": "decision_block"})
-        return {"decision": "BLOCK"}
-
     amount = state.get("amount", 0)
     limits = state.get("limits", {})
     max_amount = limits.get("max_amount")
@@ -273,13 +322,42 @@ async def execution_node(state: GuardState) -> dict:
             },
         )
 
-    append_audit(state["session_id"], "execution_approved", {
+    # Build + sign a real transaction when wallet is configured
+    signed_tx = None
+    try:
+        from assecurity.config import settings as _cfg
+
+        if _cfg.agent_wallet_private_key.get_secret_value():
+            from assecurity.execution.builder import build_and_sign_transfer
+
+            token_address = state.get("token_address", "")
+            user_wallet = state.get("user_wallet", "")
+            if token_address and user_wallet:
+                amount_wei = int(effective_amount * 10**18)
+                signed_tx = build_and_sign_transfer(
+                    to=user_wallet,
+                    amount_wei=amount_wei,
+                    token_address=token_address,
+                )
+                log.info("Signed tx %s (not broadcast)", signed_tx.get("tx_hash"))
+    except Exception as e:
+        log.warning("Transaction build/sign failed (non-fatal): %s", e)
+
+    audit_payload: dict[str, Any] = {
         "effective_amount": effective_amount,
         "original_amount": amount,
         "capped": effective_amount < amount,
-    })
+    }
+    if signed_tx:
+        audit_payload["signed_tx_hash"] = signed_tx.get("tx_hash")
 
-    return {
+    append_audit(state["session_id"], "execution_approved", audit_payload)
+
+    result: dict[str, Any] = {
         "decision": "APPROVE",
         "limits": {**limits, "effective_amount": effective_amount},
     }
+    if signed_tx:
+        result["signed_tx"] = signed_tx
+
+    return result
