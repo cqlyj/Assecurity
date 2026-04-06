@@ -1,0 +1,1597 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Assecurity — Cognitive Agent Guard</title>
+    <style>
+      :root {
+        --bg: #0a0a0f;
+        --surface: #13131a;
+        --surface2: #1a1a24;
+        --border: #2a2a3a;
+        --text: #e4e4ef;
+        --text2: #8888a0;
+        --accent: #6366f1;
+        --accent2: #818cf8;
+        --green: #22c55e;
+        --red: #ef4444;
+        --amber: #f59e0b;
+        --radius: 12px;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family:
+          "Inter",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        line-height: 1.6;
+      }
+      .container {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 32px 20px;
+      }
+      header {
+        text-align: center;
+        margin-bottom: 40px;
+      }
+      header h1 {
+        font-size: 1.8rem;
+        font-weight: 700;
+        background: linear-gradient(135deg, var(--accent2), #a78bfa);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 8px;
+      }
+      header p {
+        color: var(--text2);
+        font-size: 0.9rem;
+      }
+
+      .status-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        margin-right: 6px;
+        vertical-align: middle;
+      }
+      .status-dot.ok {
+        background: var(--green);
+      }
+      .status-dot.err {
+        background: var(--red);
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 24px;
+        margin-bottom: 20px;
+      }
+      .card h2 {
+        font-size: 1rem;
+        font-weight: 600;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .step-num {
+        background: var(--accent);
+        color: white;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.75rem;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+
+      label {
+        display: block;
+        font-size: 0.85rem;
+        color: var(--text2);
+        margin-bottom: 6px;
+      }
+      select,
+      input[type="text"],
+      input[type="number"] {
+        width: 100%;
+        padding: 10px 12px;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--text);
+        font-size: 0.9rem;
+        outline: none;
+        transition: border-color 0.2s;
+      }
+      select:focus,
+      input:focus {
+        border-color: var(--accent);
+      }
+      .row {
+        display: flex;
+        gap: 12px;
+      }
+      .row > * {
+        flex: 1;
+      }
+      .field {
+        margin-bottom: 12px;
+      }
+
+      button {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 8px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+      .btn-primary {
+        background: var(--accent);
+        color: white;
+      }
+      .btn-primary:hover:not(:disabled) {
+        background: var(--accent2);
+      }
+      .btn-primary:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .btn-danger {
+        background: var(--red);
+        color: white;
+      }
+      .btn-success {
+        background: var(--green);
+        color: white;
+      }
+      .btn-ghost {
+        background: var(--surface2);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      .btn-ghost:hover {
+        background: var(--border);
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 2px 10px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+      .badge-low {
+        background: #16a34a22;
+        color: var(--green);
+        border: 1px solid #16a34a44;
+      }
+      .badge-medium {
+        background: #f59e0b22;
+        color: var(--amber);
+        border: 1px solid #f59e0b44;
+      }
+      .badge-high {
+        background: #ef444422;
+        color: var(--red);
+        border: 1px solid #ef444444;
+      }
+
+      .factor {
+        font-size: 0.82rem;
+        padding: 6px 10px;
+        background: var(--surface2);
+        border-radius: 6px;
+        margin-bottom: 4px;
+        color: var(--text2);
+      }
+      .factor .cat {
+        color: var(--accent2);
+        font-weight: 600;
+      }
+
+      /* Q&A flow */
+      .qa-question {
+        padding: 16px 20px;
+        background: var(--surface2);
+        border-left: 3px solid var(--accent);
+        border-radius: 0 8px 8px 0;
+        margin-bottom: 16px;
+        font-size: 0.95rem;
+        line-height: 1.5;
+      }
+      .qa-question .cat {
+        font-size: 0.7rem;
+        color: var(--accent2);
+        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        margin-bottom: 4px;
+      }
+      .qa-progress {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 16px;
+      }
+      .qa-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--border);
+        transition: all 0.3s;
+      }
+      .qa-dot.done {
+        background: var(--green);
+      }
+      .qa-dot.active {
+        background: var(--accent);
+        box-shadow: 0 0 8px var(--accent);
+      }
+
+      .countdown {
+        font-size: 4rem;
+        font-weight: 800;
+        text-align: center;
+        color: var(--accent2);
+        margin: 24px 0;
+        font-variant-numeric: tabular-nums;
+        opacity: 0.8;
+      }
+
+      .rec-area {
+        text-align: center;
+        padding: 20px;
+        border: 2px solid var(--red);
+        border-radius: var(--radius);
+        background: #ef444408;
+        margin: 16px 0;
+      }
+      .rec-area .pulse-ring {
+        display: inline-block;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: var(--red);
+        animation: pulse 1.5s infinite;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+        }
+        50% {
+          box-shadow: 0 0 0 16px rgba(239, 68, 68, 0);
+        }
+      }
+      .rec-area .timer {
+        font-size: 1.4rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        margin: 8px 0 4px;
+      }
+      .rec-area .hint {
+        font-size: 0.8rem;
+        color: var(--text2);
+      }
+
+      .qa-done-list {
+        margin-top: 12px;
+      }
+      .qa-done-item {
+        padding: 8px 12px;
+        background: var(--surface2);
+        border-radius: 6px;
+        margin-bottom: 4px;
+        font-size: 0.8rem;
+        color: var(--text2);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .qa-done-item .check {
+        color: var(--green);
+        font-weight: 700;
+      }
+
+      /* Evaluation */
+      .score-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 8px;
+        margin: 12px 0;
+      }
+      .score-item {
+        text-align: center;
+        padding: 8px;
+        background: var(--surface2);
+        border-radius: 8px;
+      }
+      .score-item .val {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: var(--accent2);
+      }
+      .score-item .lbl {
+        font-size: 0.65rem;
+        color: var(--text2);
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+        margin-top: 2px;
+      }
+      .total-score {
+        font-size: 2.5rem;
+        font-weight: 800;
+        text-align: center;
+        margin: 8px 0;
+      }
+      .total-score small {
+        font-size: 1rem;
+        color: var(--text2);
+        font-weight: 400;
+      }
+      .voice-meta {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin: 12px 0;
+        font-size: 0.8rem;
+      }
+      .voice-meta div {
+        padding: 6px 10px;
+        background: var(--surface2);
+        border-radius: 6px;
+        text-align: center;
+      }
+      .voice-meta .v {
+        font-weight: 700;
+        color: var(--text);
+      }
+      .voice-meta .l {
+        color: var(--text2);
+        font-size: 0.7rem;
+      }
+      .transcript-box {
+        padding: 12px;
+        background: var(--surface2);
+        border-radius: 8px;
+        font-style: italic;
+        font-size: 0.88rem;
+        color: var(--text2);
+        margin: 8px 0;
+        min-height: 40px;
+      }
+
+      /* Decision */
+      .decision-banner {
+        text-align: center;
+        padding: 24px;
+        border-radius: var(--radius);
+        margin-top: 16px;
+      }
+      .decision-banner h3 {
+        font-size: 1.4rem;
+        margin-bottom: 8px;
+      }
+      .decision-banner p {
+        font-size: 0.88rem;
+        opacity: 0.8;
+      }
+      .decision-banner.approve {
+        background: #22c55e15;
+        border: 1px solid #22c55e33;
+      }
+      .decision-banner.block {
+        background: #ef444415;
+        border: 1px solid #ef444433;
+      }
+      .decision-banner.require_identity {
+        background: #f59e0b15;
+        border: 1px solid #f59e0b33;
+      }
+      .warnings {
+        margin-top: 12px;
+      }
+      .warnings li {
+        font-size: 0.82rem;
+        color: var(--amber);
+        margin-bottom: 4px;
+        list-style: none;
+        padding-left: 16px;
+        position: relative;
+      }
+      .warnings li::before {
+        content: "⚠";
+        position: absolute;
+        left: 0;
+      }
+      .confirm-buttons {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        margin-top: 16px;
+      }
+      .confirm-buttons button {
+        flex: 1;
+        max-width: 200px;
+        padding: 12px;
+      }
+
+      .spinner {
+        display: inline-block;
+        width: 18px;
+        height: 18px;
+        border: 2px solid var(--border);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+        vertical-align: middle;
+        margin-right: 8px;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .hidden {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Assecurity</h1>
+        <p>Cognitive Agent Guard — Test Console</p>
+        <p style="margin-top: 8px">
+          <span id="health-dot" class="status-dot err"></span>
+          <span id="health-text" style="font-size: 0.8rem; color: var(--text2)"
+            >Checking...</span
+          >
+        </p>
+      </header>
+
+      <!-- STEP 1: Token -->
+      <div class="card" id="step1">
+        <h2><span class="step-num">1</span> Select Token & Action</h2>
+        <div class="field">
+          <label>Preset Tokens</label>
+          <select id="token-preset" onchange="applyPreset()">
+            <option value="weth">
+              WETH — Wrapped Ether (safe, auto-approve)
+            </option>
+            <option value="pepe">PEPE — Meme coin (likely low risk)</option>
+            <option value="unknown" selected>
+              Unknown Token (medium risk, will question you)
+            </option>
+            <option value="custom">Custom address...</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Token Address</label>
+            <input
+              type="text"
+              id="token-addr"
+              value="0xDEADBEEF00000000000000000000000000000001"
+            />
+          </div>
+          <div class="field" style="max-width: 100px">
+            <label>Chain</label>
+            <input type="text" id="chain-id" value="1" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Action</label>
+            <select id="action-type">
+              <option value="swap">Swap</option>
+              <option value="buy">Buy</option>
+              <option value="transfer">Transfer</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Amount ($)</label>
+            <input type="number" id="amount" value="500" min="0" step="10" />
+          </div>
+        </div>
+        <div style="margin-top: 16px">
+          <button class="btn-primary" id="btn-start" onclick="startGuard()">
+            Assess Risk
+          </button>
+        </div>
+      </div>
+
+      <!-- STEP 2: Risk Result -->
+      <div class="card hidden" id="step2">
+        <h2><span class="step-num">2</span> Risk Assessment</h2>
+        <div id="risk-loading">
+          <span class="spinner"></span> Fetching data from DexScreener,
+          Honeypot.is, ZARQ...
+        </div>
+        <div id="risk-result" class="hidden">
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 12px;
+              margin-bottom: 12px;
+            "
+          >
+            <span id="risk-badge" class="badge"></span>
+            <span style="font-size: 0.85rem; color: var(--text2)"
+              >Score: <b id="risk-score"></b>/100</span
+            >
+          </div>
+          <div id="risk-factors"></div>
+        </div>
+      </div>
+
+      <!-- STEP 3: World ID 4.0 Verification (mandatory for MEDIUM/HIGH) -->
+      <div class="card hidden" id="step-worldid">
+        <h2>
+          <span class="step-num" style="background: #22c55e">3</span>
+          World ID 4.0 — Prove Your Humanity
+        </h2>
+        <div
+          style="
+            font-size: 0.85rem;
+            color: var(--text2);
+            margin-bottom: 16px;
+            line-height: 1.6;
+          "
+        >
+          <b>Required step</b> — World ID 4.0 verification is mandatory for
+          MEDIUM and HIGH risk actions. This is not optional.
+        </div>
+
+        <!-- Why 4.0, not 3.0 -->
+        <div
+          style="
+            background: var(--surface2);
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 16px;
+            border-left: 3px solid var(--accent);
+          "
+        >
+          <div
+            style="
+              font-weight: 700;
+              color: var(--accent2);
+              margin-bottom: 8px;
+              font-size: 0.9rem;
+            "
+          >
+            Why World ID 4.0 (not 3.0)?
+          </div>
+          <div
+            style="font-size: 0.82rem; color: var(--text2); line-height: 1.6"
+          >
+            <b>v3.0</b>: Nullifiers were persistent identifiers — once
+            generated, same nullifier per action.<br />
+            <b>v4.0</b>: Nullifiers are <b>one-time-use</b> (replay protection
+            only). The new stable identifier is
+            <code style="color: var(--green)">session_id</code> — returned from
+            session proofs.<br />
+            This means: reputation, risk budgets, and understanding history are
+            all keyed to
+            <code style="color: var(--green)">session_id</code>, not wallet
+            address, not nullifier.
+          </div>
+        </div>
+
+        <!-- 4.0 Feature Grid -->
+        <div
+          style="
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+          "
+        >
+          <div
+            style="
+              padding: 12px;
+              background: var(--surface2);
+              border-radius: 8px;
+              text-align: center;
+            "
+          >
+            <div
+              style="
+                font-size: 1rem;
+                font-weight: 700;
+                color: var(--green);
+                margin-bottom: 4px;
+              "
+            >
+              Session Proofs
+            </div>
+            <div style="font-size: 0.72rem; color: var(--text2)">
+              <code>session_id</code> = stable human ID<br />Persists across all
+              interactions
+            </div>
+          </div>
+          <div
+            style="
+              padding: 12px;
+              background: var(--surface2);
+              border-radius: 8px;
+              text-align: center;
+            "
+          >
+            <div
+              style="
+                font-size: 1rem;
+                font-weight: 700;
+                color: var(--green);
+                margin-bottom: 4px;
+              "
+            >
+              Per-Human Budget
+            </div>
+            <div style="font-size: 0.72rem; color: var(--text2)">
+              $500/day tied to <code>session_id</code><br />Multiple wallets
+              can't bypass
+            </div>
+          </div>
+          <div
+            style="
+              padding: 12px;
+              background: var(--surface2);
+              border-radius: 8px;
+              text-align: center;
+            "
+          >
+            <div
+              style="
+                font-size: 1rem;
+                font-weight: 700;
+                color: var(--green);
+                margin-bottom: 4px;
+              "
+            >
+              Anti-Bot / Anti-Sybil
+            </div>
+            <div style="font-size: 0.72rem; color: var(--text2)">
+              1 human = 1 identity<br />Prevents LLM farms gaming PoU
+            </div>
+          </div>
+        </div>
+
+        <!-- Status / Profile (shown after verification) -->
+        <div
+          id="worldid-status"
+          class="hidden"
+          style="
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            font-size: 0.85rem;
+          "
+        ></div>
+        <div
+          id="worldid-profile"
+          class="hidden"
+          style="
+            padding: 12px;
+            background: var(--surface2);
+            border-radius: 8px;
+            margin-bottom: 12px;
+            font-size: 0.85rem;
+          "
+        ></div>
+
+        <!-- Action Buttons (populated based on credential config) -->
+        <div
+          id="worldid-buttons"
+          style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center"
+        ></div>
+        <div
+          id="worldid-mode-warning"
+          class="hidden"
+          style="
+            margin-top: 8px;
+            padding: 8px 12px;
+            background: rgba(245, 158, 11, 0.1);
+            border-radius: 6px;
+            border-left: 3px solid var(--amber);
+            font-size: 0.75rem;
+            color: var(--amber);
+          "
+        ></div>
+
+        <div
+          style="
+            margin-top: 14px;
+            font-size: 0.72rem;
+            color: var(--text2);
+            line-height: 1.5;
+          "
+        >
+          <b>How it works:</b> IDKit 4.x generates a session proof via the World
+          App. The backend verifies it via
+          <code>POST /api/v4/verify/{rp_id}</code> and extracts
+          <code>session_id</code>. This <code>session_id</code> loads your
+          persistent reputation (score, understanding history, daily risk
+          budget) from the database — keyed to your human identity, not your
+          wallet. Returning users get better limits if their reputation is high.
+        </div>
+      </div>
+
+      <!-- STEP 4: Sequential Q&A (Proof of Understanding) -->
+      <div class="card hidden" id="step3">
+        <h2><span class="step-num">4</span> Proof of Understanding</h2>
+        <p style="font-size: 0.85rem; color: var(--text2); margin-bottom: 12px">
+          Answer each question by speaking. The agent evaluates
+          <b>content</b> and <b>vocal signals</b> (confidence, hesitation,
+          emotion).
+        </p>
+        <div id="qa-progress" class="qa-progress"></div>
+        <div id="qa-current"></div>
+        <div id="qa-done-list" class="qa-done-list"></div>
+      </div>
+
+      <!-- STEP 5: Evaluation -->
+      <div class="card hidden" id="step4">
+        <h2><span class="step-num">5</span> Answer Evaluation</h2>
+        <div id="eval-loading">
+          <span class="spinner"></span> Processing voice + evaluating with Qwen
+          3.5...
+        </div>
+        <div id="eval-result" class="hidden">
+          <div class="transcript-box" id="transcript"></div>
+          <div class="voice-meta" id="voice-meta"></div>
+          <div class="total-score" id="total-score"></div>
+          <div class="score-grid" id="score-grid"></div>
+        </div>
+      </div>
+
+      <!-- STEP 6: Decision -->
+      <div class="card hidden" id="step5">
+        <h2><span class="step-num">6</span> Agent Decision</h2>
+        <div id="decision-area"></div>
+      </div>
+    </div>
+
+    <script>
+      const API = "";
+      let sessionId = null;
+      let sessionState = null;
+      let worldSessionId = null;
+
+      // ── Audio state ──────────────────────────────────────────────
+      let audioCtx = null;
+      let micStream = null;
+      let scriptNode = null;
+      let micSource = null;
+      let isCapturing = false;
+      let currentPcm = [];
+      let allSegments = [];
+      let timerInterval = null;
+      let recordStart = 0;
+
+      // ── Q&A state ────────────────────────────────────────────────
+      let questions = [];
+      let qIndex = 0;
+
+      // ── Health ───────────────────────────────────────────────────
+      async function checkHealth() {
+        try {
+          const r = await fetch(`${API}/health`);
+          const d = await r.json();
+          if (d.status === "ok") {
+            document.getElementById("health-dot").className = "status-dot ok";
+            document.getElementById("health-text").textContent =
+              `Connected — Ollama ${d.ollama ? "✓" : "✗"} — ${d.model}`;
+          }
+        } catch {
+          document.getElementById("health-text").textContent =
+            "Server unreachable";
+        }
+      }
+
+      // ── Presets ──────────────────────────────────────────────────
+      const PRESETS = {
+        weth: {
+          addr: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+          chain: "1",
+        },
+        pepe: {
+          addr: "0x6982508145454Ce325dDbE47a25d4ec3d2311933",
+          chain: "1",
+        },
+        unknown: {
+          addr: "0xDEADBEEF00000000000000000000000000000001",
+          chain: "1",
+        },
+      };
+      function applyPreset() {
+        const p = PRESETS[document.getElementById("token-preset").value];
+        if (p) {
+          document.getElementById("token-addr").value = p.addr;
+          document.getElementById("chain-id").value = p.chain;
+        }
+      }
+
+      // ── Step 1: Start ───────────────────────────────────────────
+      async function startGuard() {
+        const btn = document.getElementById("btn-start");
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Assessing...';
+
+        show("step2");
+        document.getElementById("risk-loading").classList.remove("hidden");
+        document.getElementById("risk-result").classList.add("hidden");
+        hide("step-worldid");
+        hide("step3");
+        hide("step4");
+        hide("step5");
+
+        try {
+          const r = await fetch(`${API}/guard/start`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              token_address: document.getElementById("token-addr").value,
+              chain_id: document.getElementById("chain-id").value,
+              action_type: document.getElementById("action-type").value,
+              amount:
+                parseFloat(document.getElementById("amount").value) || 100,
+            }),
+          });
+          sessionState = await r.json();
+          sessionId = sessionState.session_id;
+          renderRisk(sessionState);
+        } catch (e) {
+          alert("Error: " + e.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Assess Risk";
+        }
+      }
+
+      function renderRisk(s) {
+        document.getElementById("risk-loading").classList.add("hidden");
+        document.getElementById("risk-result").classList.remove("hidden");
+
+        const level = s.risk_level || "MEDIUM";
+        const badge = document.getElementById("risk-badge");
+        badge.textContent = level;
+        badge.className = "badge badge-" + level.toLowerCase();
+        document.getElementById("risk-score").textContent = s.risk_score;
+
+        const factorsEl = document.getElementById("risk-factors");
+        const factors = s.risk_factors || [];
+        factorsEl.innerHTML =
+          factors.length === 0
+            ? '<div class="factor">No specific risk factors detected.</div>'
+            : factors
+                .slice(0, 8)
+                .map(
+                  (f) =>
+                    `<div class="factor"><span class="cat">${f.category}</span> — ${f.detail} (${(f.severity * 100).toFixed(0)}%)</div>`,
+                )
+                .join("");
+
+        if (s.decision === "APPROVE") {
+          renderDecision(s);
+        } else if ((s.questions || []).length > 0) {
+          questions = s.questions;
+          // MEDIUM/HIGH risk: require World ID 4.0 verification FIRST
+          showWorldIDStep();
+        }
+      }
+
+      // ── Step 3: World ID 4.0 Verification ───────────────────────
+
+      let _idkitMode = null;
+
+      async function showWorldIDStep() {
+        show("step-worldid");
+        document.getElementById("worldid-status").classList.add("hidden");
+        document.getElementById("worldid-profile").classList.add("hidden");
+
+        const btns = document.getElementById("worldid-buttons");
+        const warn = document.getElementById("worldid-mode-warning");
+        btns.innerHTML = '<span class="spinner"></span>';
+
+        try {
+          const r = await fetch(`${API}/identity/mode`);
+          _idkitMode = await r.json();
+
+          if (_idkitMode.mode === "production") {
+            btns.innerHTML =
+              '<button class="btn-primary" onclick="verifyWorldID()" id="btn-verify">Verify with World ID 4.0</button>';
+            if (!_idkitMode.app_id) {
+              warn.classList.remove("hidden");
+              warn.innerHTML =
+                "<b>Missing WORLD_APP_ID</b> — RP credentials found but no <code>WORLD_APP_ID</code> in .env. " +
+                'Get it from <a href="https://developer.world.org" target="_blank" style="color:var(--accent2)">developer.world.org</a>.';
+            } else {
+              warn.classList.add("hidden");
+            }
+          } else {
+            btns.innerHTML =
+              '<button class="btn-primary" onclick="verifyWorldID()" id="btn-verify">Verify with World ID 4.0</button>' +
+              '<button class="btn-ghost" onclick="simulateVerify()" id="btn-simulate" style="font-size:0.8rem">' +
+              "Simulate Session Proof (DEV MODE)</button>";
+            warn.classList.remove("hidden");
+            warn.innerHTML =
+              "<b>DEV MODE</b> — World ID credentials are staging placeholders. " +
+              "The Simulate button creates a fake session_id for testing. " +
+              "Configure real credentials in <code>.env</code> to use real IDKit verification.";
+          }
+        } catch {
+          btns.innerHTML =
+            '<button class="btn-ghost" onclick="simulateVerify()" id="btn-simulate">Simulate (server error)</button>';
+        }
+
+        document
+          .getElementById("step-worldid")
+          .scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+
+      function _escHtml(s) {
+        const d = document.createElement("div");
+        d.textContent = s;
+        return d.innerHTML;
+      }
+
+      function _showVerifiedProfile(data) {
+        const statusEl = document.getElementById("worldid-status");
+        worldSessionId = data.world_session_id;
+        const repScore = data.reputation_score || 50;
+        const budgetLeft = data.risk_budget_remaining || 500;
+
+        statusEl.style.background = "rgba(34,197,94,0.1)";
+        statusEl.style.borderLeft = "3px solid var(--green)";
+        statusEl.style.color = "var(--green)";
+        statusEl.innerHTML =
+          "<b>Verified as Human</b> — World ID 4.0 Session Proof<br>" +
+          '<span style="color:var(--text2); font-size:0.75rem">' +
+          "session_id: <code>" +
+          (worldSessionId || "—") +
+          "</code><br>" +
+          "Protocol: v4.0 · Proof type: session_proof · Nullifier: one-time-use (v4.0)" +
+          "</span>";
+
+        const profileEl = document.getElementById("worldid-profile");
+        profileEl.classList.remove("hidden");
+        profileEl.innerHTML =
+          '<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px; text-align:center">' +
+          '<div><div style="font-size:1.2rem; font-weight:700; color:var(--accent2)">' +
+          repScore.toFixed(0) +
+          '/100</div><div style="font-size:0.72rem; color:var(--text2)">Reputation Score</div></div>' +
+          '<div><div style="font-size:1.2rem; font-weight:700; color:var(--accent2)">$' +
+          budgetLeft.toFixed(0) +
+          '</div><div style="font-size:0.72rem; color:var(--text2)">Daily Budget Left</div></div>' +
+          '<div><div style="font-size:1.2rem; font-weight:700; color:var(--green)">VERIFIED</div>' +
+          '<div style="font-size:0.72rem; color:var(--text2)">Identity Trust</div></div>' +
+          "</div>" +
+          '<div style="margin-top:8px; font-size:0.72rem; color:var(--text2); text-align:center">' +
+          "All tracked via <code>session_id</code> — returning users keep their history</div>";
+      }
+
+      async function verifyWorldID() {
+        const btn = document.getElementById("btn-verify");
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Loading IDKit...';
+
+        const statusEl = document.getElementById("worldid-status");
+        statusEl.classList.remove("hidden");
+        statusEl.style.background = "var(--surface2)";
+        statusEl.style.color = "var(--text2)";
+        statusEl.innerHTML = "Generating RP context and loading IDKit 4.x...";
+
+        try {
+          const rpResp = await fetch(`${API}/identity/rp-context`, {
+            method: "POST",
+          });
+          const rpData = await rpResp.json();
+          if (rpData.error) throw new Error(rpData.error);
+
+          const appId = _idkitMode?.app_id;
+          if (!appId) {
+            throw new Error(
+              "WORLD_APP_ID not configured in .env. Get it from developer.world.org.",
+            );
+          }
+
+          statusEl.innerHTML =
+            "RP context signed. Loading IDKit SDK...<br>" +
+            '<span style="font-size:0.75rem;color:var(--text2)">rp_id: <code>' +
+            rpData.rp_id +
+            "</code></span>";
+
+          let IDKit, orbLegacy;
+          try {
+            const mod = await import("https://esm.sh/@worldcoin/idkit-core@4");
+            IDKit = mod.IDKit;
+            orbLegacy = mod.orbLegacy;
+          } catch (loadErr) {
+            throw new Error("Failed to load IDKit SDK: " + loadErr.message);
+          }
+
+          statusEl.innerHTML =
+            "IDKit loaded. Creating verification request...<br>" +
+            '<span style="font-size:0.75rem;color:var(--text2)">Scan QR with World App.</span>';
+
+          const request = await IDKit.request({
+            app_id: appId,
+            action: "guard-session",
+            rp_context: {
+              rp_id: rpData.rp_id,
+              nonce: rpData.nonce,
+              created_at: rpData.created_at,
+              expires_at: rpData.expires_at,
+              signature: rpData.signature,
+            },
+            allow_legacy_proofs: true,
+          }).preset(orbLegacy({ signal: sessionId || "test" }));
+
+          const connectorURI = request.connectorURI;
+          if (connectorURI) {
+            const qrUrl =
+              "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" +
+              encodeURIComponent(connectorURI);
+            statusEl.innerHTML =
+              '<div style="text-align:center">' +
+              '<div style="font-weight:700; margin-bottom:8px">Scan with World App</div>' +
+              '<img src="' +
+              qrUrl +
+              '" alt="QR" style="border-radius:8px;background:#fff;padding:8px;width:200px;height:200px" />' +
+              '<div style="font-size:0.72rem;color:var(--text2);margin-top:8px">Waiting for verification... (2 min timeout)</div>' +
+              "</div>";
+          } else {
+            statusEl.innerHTML =
+              '<span style="color:var(--amber)">No QR generated (native transport inside World App).</span>';
+          }
+
+          btn.innerHTML = '<span class="spinner"></span> Waiting for scan...';
+
+          const completion = await request.pollUntilCompletion({
+            pollInterval: 2000,
+            timeout: 120000,
+          });
+
+          if (!completion.success) {
+            throw new Error(
+              "Verification not completed: " +
+                (completion.error || "timeout/cancelled"),
+            );
+          }
+
+          statusEl.innerHTML = "Proof received! Verifying on backend...";
+          btn.innerHTML = '<span class="spinner"></span> Verifying proof...';
+
+          const verifyResp = await fetch(`${API}/guard/${sessionId}/identity`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ proof_payload: completion }),
+          });
+          const verifyData = await verifyResp.json();
+          sessionState = verifyData;
+
+          if (verifyData.identity_trust !== "VERIFIED_HUMAN") {
+            const base =
+              verifyData.error || "Backend verification rejected the proof.";
+            const detail = verifyData.detail ? `\n${verifyData.detail}` : "";
+            throw new Error(base + detail);
+          }
+
+          _showVerifiedProfile(verifyData);
+          btn.textContent = "Verified";
+          btn.style.background = "var(--green)";
+          setTimeout(() => beginQAFlow(), 1500);
+        } catch (e) {
+          statusEl.style.background = "rgba(239,68,68,0.1)";
+          statusEl.style.color = "var(--red)";
+          statusEl.innerHTML =
+            "<b>Verification failed</b><br>" +
+            '<span style="font-size:0.82rem">' +
+            _escHtml(e.message) +
+            "</span>";
+          btn.disabled = false;
+          btn.textContent = "Retry Verification";
+        }
+      }
+
+      async function simulateVerify() {
+        const btn = document.getElementById("btn-simulate");
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Simulating...';
+        const verifyBtn = document.getElementById("btn-verify");
+        if (verifyBtn) verifyBtn.disabled = true;
+
+        const statusEl = document.getElementById("worldid-status");
+        statusEl.classList.remove("hidden");
+
+        try {
+          const r = await fetch(`${API}/guard/${sessionId}/verify-simulate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          });
+
+          if (!r.ok) {
+            const err = await r.json().catch(() => ({ detail: r.statusText }));
+            throw new Error(err.detail || `HTTP ${r.status}`);
+          }
+
+          const data = await r.json();
+          sessionState = data;
+
+          _showVerifiedProfile(data);
+
+          btn.textContent = "Verified (simulated)";
+          btn.style.background = "var(--green)";
+
+          setTimeout(() => beginQAFlow(), 1500);
+        } catch (e) {
+          statusEl.style.background = "rgba(239,68,68,0.1)";
+          statusEl.style.color = "var(--red)";
+          statusEl.textContent = "Simulation failed: " + e.message;
+          btn.disabled = false;
+          btn.textContent = "Simulate Session Proof (DEV MODE)";
+          const vb = document.getElementById("btn-verify");
+          if (vb) vb.disabled = false;
+        }
+      }
+
+      // ── Step 4: Sequential Q&A flow ─────────────────────────────
+      async function beginQAFlow() {
+        show("step3");
+        qIndex = 0;
+        allSegments = [];
+        document.getElementById("qa-done-list").innerHTML = "";
+
+        // Render progress dots
+        const prog = document.getElementById("qa-progress");
+        prog.innerHTML = questions
+          .map((_, i) => `<div class="qa-dot" id="qa-dot-${i}"></div>`)
+          .join("");
+
+        // Request mic permission once upfront
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({
+            audio: { sampleRate: 16000, channelCount: 1 },
+          });
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)({
+            sampleRate: 16000,
+          });
+          micSource = audioCtx.createMediaStreamSource(micStream);
+          scriptNode = audioCtx.createScriptProcessor(4096, 1, 1);
+
+          scriptNode.onaudioprocess = (e) => {
+            if (isCapturing) {
+              currentPcm.push(
+                new Float32Array(e.inputBuffer.getChannelData(0)),
+              );
+            }
+          };
+
+          micSource.connect(scriptNode);
+          scriptNode.connect(audioCtx.destination);
+        } catch (e) {
+          alert("Microphone access denied.\n\n" + e.message);
+          return;
+        }
+
+        showQuestion(0);
+      }
+
+      function showQuestion(idx) {
+        qIndex = idx;
+        const q = questions[idx];
+
+        // Update progress dots
+        questions.forEach((_, i) => {
+          const dot = document.getElementById(`qa-dot-${i}`);
+          dot.className =
+            "qa-dot" + (i < idx ? " done" : i === idx ? " active" : "");
+        });
+
+        const area = document.getElementById("qa-current");
+        area.innerHTML = `
+    <div class="qa-question">
+      <div class="cat">${q.category || "question"} — Question ${idx + 1} of ${questions.length}</div>
+      ${q.text || "(no text)"}
+    </div>
+    <div id="qa-countdown" class="countdown">3</div>
+  `;
+
+        // Scroll into view
+        area.scrollIntoView({ behavior: "smooth", block: "center" });
+
+        // 3-second countdown
+        let count = 3;
+        const cdEl = document.getElementById("qa-countdown");
+        const cdInterval = setInterval(() => {
+          count--;
+          if (count > 0) {
+            cdEl.textContent = count;
+          } else {
+            clearInterval(cdInterval);
+            startCapture(idx);
+          }
+        }, 1000);
+      }
+
+      const MAX_RECORD_SECS = 30;
+      let maxRecordTimeout = null;
+
+      function startCapture(idx) {
+        currentPcm = [];
+        isCapturing = true;
+        recordStart = Date.now();
+
+        const area = document.getElementById("qa-current");
+        const q = questions[idx];
+        area.innerHTML = `
+    <div class="qa-question">
+      <div class="cat">${q.category || "question"} — Question ${idx + 1} of ${questions.length}</div>
+      ${q.text || "(no text)"}
+    </div>
+    <div class="rec-area">
+      <div class="pulse-ring"></div>
+      <div class="timer" id="qa-timer">0:00 / 0:${MAX_RECORD_SECS}</div>
+      <div style="width:100%;height:4px;background:var(--surface2);border-radius:2px;margin-top:6px">
+        <div id="qa-time-bar" style="height:100%;width:0%;background:var(--accent);border-radius:2px;transition:width 0.3s"></div>
+      </div>
+      <div class="hint">Speak your answer now... (auto-stops at ${MAX_RECORD_SECS}s)</div>
+    </div>
+    <div style="text-align:center; margin-top:12px">
+      <button class="btn-primary" onclick="finishAnswer()" id="btn-finish-answer">
+        ${idx < questions.length - 1 ? "Done — Next Question" : "Done — Submit All"}
+      </button>
+    </div>
+  `;
+
+        area.scrollIntoView({ behavior: "smooth", block: "center" });
+
+        timerInterval = setInterval(() => {
+          const secs = Math.floor((Date.now() - recordStart) / 1000);
+          const remaining = MAX_RECORD_SECS - secs;
+          const el = document.getElementById("qa-timer");
+          const bar = document.getElementById("qa-time-bar");
+          if (el) {
+            el.textContent = `0:${secs.toString().padStart(2, "0")} / 0:${MAX_RECORD_SECS}`;
+            if (remaining <= 5) el.style.color = "var(--red)";
+          }
+          if (bar)
+            bar.style.width = `${Math.min(100, (secs / MAX_RECORD_SECS) * 100)}%`;
+        }, 200);
+
+        maxRecordTimeout = setTimeout(
+          () => finishAnswer(),
+          MAX_RECORD_SECS * 1000,
+        );
+      }
+
+      function finishAnswer() {
+        if (!isCapturing) return;
+        isCapturing = false;
+        clearInterval(timerInterval);
+        if (maxRecordTimeout) {
+          clearTimeout(maxRecordTimeout);
+          maxRecordTimeout = null;
+        }
+
+        const duration = ((Date.now() - recordStart) / 1000).toFixed(1);
+
+        // Save this segment
+        allSegments.push([...currentPcm]);
+        currentPcm = [];
+
+        // Mark done in the done list
+        const q = questions[qIndex];
+        const doneList = document.getElementById("qa-done-list");
+        doneList.innerHTML += `
+    <div class="qa-done-item">
+      <span class="check">✓</span>
+      Q${qIndex + 1} (${q.category || "question"}) — ${duration}s recorded
+    </div>
+  `;
+
+        // Update dot
+        const dot = document.getElementById(`qa-dot-${qIndex}`);
+        if (dot) dot.className = "qa-dot done";
+
+        // Next question or submit
+        if (qIndex + 1 < questions.length) {
+          showQuestion(qIndex + 1);
+        } else {
+          submitAllAnswers();
+        }
+      }
+
+      async function submitAllAnswers() {
+        // Tear down mic
+        if (scriptNode) {
+          scriptNode.disconnect();
+          scriptNode = null;
+        }
+        if (micSource) {
+          micSource.disconnect();
+          micSource = null;
+        }
+        if (micStream) {
+          micStream.getTracks().forEach((t) => t.stop());
+          micStream = null;
+        }
+
+        // Merge all PCM segments into one
+        const allChunks = allSegments.flat();
+        const totalLen = allChunks.reduce((s, c) => s + c.length, 0);
+        const merged = new Float32Array(totalLen);
+        let off = 0;
+        for (const c of allChunks) {
+          merged.set(c, off);
+          off += c.length;
+        }
+
+        const sr = audioCtx ? audioCtx.sampleRate : 16000;
+        const wavBlob = encodeWAV(merged, sr);
+        if (audioCtx) {
+          audioCtx.close();
+          audioCtx = null;
+        }
+
+        // Update UI
+        document.getElementById("qa-current").innerHTML = `
+    <div style="text-align:center; padding:16px; color:var(--text2)">
+      <span class="spinner"></span> Submitting ${questions.length} answers (${(wavBlob.size / 1024).toFixed(0)} KB)...
+    </div>
+  `;
+
+        show("step4");
+        document.getElementById("eval-loading").classList.remove("hidden");
+        document.getElementById("eval-result").classList.add("hidden");
+        hide("step5");
+
+        try {
+          const form = new FormData();
+          form.append("audio", wavBlob, "answer.wav");
+          const r = await fetch(`${API}/guard/${sessionId}/audio`, {
+            method: "POST",
+            body: form,
+          });
+          sessionState = await r.json();
+          renderEvaluation(sessionState);
+        } catch (e) {
+          alert("Error: " + e.message);
+        }
+      }
+
+      // ── WAV encoder ─────────────────────────────────────────────
+      function encodeWAV(samples, sampleRate) {
+        const buf = new ArrayBuffer(44 + samples.length * 2);
+        const v = new DataView(buf);
+        const w = (o, s) => {
+          for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i));
+        };
+        w(0, "RIFF");
+        v.setUint32(4, 36 + samples.length * 2, true);
+        w(8, "WAVE");
+        w(12, "fmt ");
+        v.setUint32(16, 16, true);
+        v.setUint16(20, 1, true);
+        v.setUint16(22, 1, true);
+        v.setUint32(24, sampleRate, true);
+        v.setUint32(28, sampleRate * 2, true);
+        v.setUint16(32, 2, true);
+        v.setUint16(34, 16, true);
+        w(36, "data");
+        v.setUint32(40, samples.length * 2, true);
+        for (let i = 0; i < samples.length; i++) {
+          const s = Math.max(-1, Math.min(1, samples[i]));
+          v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+        return new Blob([buf], { type: "audio/wav" });
+      }
+
+      // ── Evaluation render ───────────────────────────────────────
+      function renderEvaluation(s) {
+        document.getElementById("eval-loading").classList.add("hidden");
+        document.getElementById("eval-result").classList.remove("hidden");
+
+        document.getElementById("transcript").textContent =
+          `"${s.transcript || "(no transcript)"}"`;
+
+        const vp = s.voice_profile || {};
+        document.getElementById("voice-meta").innerHTML = `
+    <div><div class="v">${vp.emotion_label || "—"}</div><div class="l">Emotion</div></div>
+    <div><div class="v">${vp.pause_count || 0}</div><div class="l">Pauses</div></div>
+    <div><div class="v">${(vp.speech_rate || 0).toFixed(1)}/s</div><div class="l">Speech Rate</div></div>
+    <div><div class="v">${vp.filler_count || 0}</div><div class="l">Fillers</div></div>
+    <div><div class="v">${((vp.pause_ratio || 0) * 100).toFixed(0)}%</div><div class="l">Silence</div></div>
+    <div><div class="v">${(vp.pitch_mean || 0).toFixed(0)}Hz</div><div class="l">Pitch</div></div>
+  `;
+
+        const score = s.understanding_score || 0;
+        const color =
+          score >= 70
+            ? "var(--green)"
+            : score >= 40
+              ? "var(--amber)"
+              : "var(--red)";
+        document.getElementById("total-score").innerHTML =
+          `<span style="color:${color}">${score}</span> <small>/ 100</small>`;
+
+        const dims = s.dimension_scores || {};
+        const labels = {
+          conceptual_clarity: "Clarity",
+          risk_awareness: "Risk",
+          specificity: "Specific",
+          consistency: "Consist.",
+          vocal_confidence: "Vocal",
+        };
+        document.getElementById("score-grid").innerHTML = Object.entries(labels)
+          .map(
+            ([k, l]) =>
+              `<div class="score-item"><div class="val">${dims[k] || 0}</div><div class="lbl">${l}</div></div>`,
+          )
+          .join("");
+
+        renderDecision(s);
+      }
+
+      // ── Decision render ─────────────────────────────────────────
+      function renderDecision(s) {
+        show("step5");
+        const area = document.getElementById("decision-area");
+        const decision = (s.decision || "BLOCK").toUpperCase();
+        const limits = s.limits || {};
+        const warnings = s.warnings || [];
+        const identityTrust = s.identity_trust || "ANONYMOUS";
+        const isConfirmed = !!s.confirmed;
+
+        let cls, icon, title, desc;
+        if (isConfirmed && decision === "APPROVE") {
+          cls = "approve";
+          icon = "✓";
+          title = "Transaction Executed";
+          const eff =
+            limits.effective_amount != null
+              ? `$${Number(limits.effective_amount).toFixed(2)}`
+              : "";
+          const txHash = s.signed_tx?.tx_hash;
+          desc = eff ? `Amount: ${eff}` : "Execution complete.";
+          if (txHash) desc += ` · Tx: <code>${txHash.slice(0, 14)}…</code>`;
+        } else if (decision === "APPROVE") {
+          cls = "approve";
+          icon = "✓";
+          title = "Approved";
+          const max =
+            limits.max_amount != null
+              ? `$${limits.max_amount.toFixed(0)}`
+              : "unlimited";
+          desc = `Max: ${max} · Cooldown: ${limits.cooldown_seconds || 0}s · Confirmation: ${limits.requires_confirmation ? "required" : "no"}`;
+        } else if (decision === "REQUIRE_IDENTITY") {
+          cls = "require_identity";
+          icon = "🆔";
+          title = "World ID 4.0 Verification Required";
+          desc =
+            "You must verify with World ID 4.0 (session proof) before proceeding. " +
+            "This binds your per-human risk budget and reputation to your session_id.";
+        } else {
+          cls = "block";
+          icon = "✗";
+          title = "Blocked";
+          desc =
+            decision === "BLOCK" && isConfirmed
+              ? "You cancelled the transaction."
+              : "The agent blocked this transaction. Your understanding of the risks was insufficient.";
+        }
+
+        const identityHtml =
+          identityTrust === "VERIFIED_HUMAN"
+            ? `<div style="font-size:0.75rem; padding:6px 10px; background:rgba(34,197,94,0.1); border-radius:6px; margin-top:8px; color:var(--green)">
+               Identity: VERIFIED_HUMAN via World ID 4.0 · session_id: <code>${s.world_session_id || "—"}</code>
+               · Reputation: ${(s.reputation_score || 50).toFixed(0)}/100
+             </div>`
+            : `<div style="font-size:0.75rem; padding:6px 10px; background:rgba(239,68,68,0.1); border-radius:6px; margin-top:8px; color:var(--red)">
+               Identity: ANONYMOUS — World ID not verified
+             </div>`;
+
+        const warningsHtml = warnings.length
+          ? '<ul class="warnings">' +
+            warnings.map((w) => `<li>${w}</li>`).join("") +
+            "</ul>"
+          : "";
+
+        let confirmHtml = "";
+        if (
+          decision === "APPROVE" &&
+          limits.requires_confirmation &&
+          !isConfirmed
+        ) {
+          confirmHtml = `<div class="confirm-buttons">
+        <button class="btn-success" onclick="confirmAction(true)">Confirm Transaction</button>
+        <button class="btn-danger" onclick="confirmAction(false)">Cancel</button>
+       </div>`;
+        }
+
+        area.innerHTML = `
+    <div class="decision-banner ${cls}">
+      <h3>${icon} ${title}</h3>
+      <p>${desc}</p>
+      ${identityHtml}
+      ${warningsHtml}
+      ${confirmHtml}
+    </div>
+  `;
+      }
+
+      async function confirmAction(confirmed) {
+        const btns = document.querySelectorAll(".confirm-buttons button");
+        btns.forEach((b) => {
+          b.disabled = true;
+          b.style.opacity = "0.5";
+        });
+        const area = document.querySelector(".confirm-buttons");
+        if (area) {
+          const spinner = document.createElement("div");
+          spinner.className = "spinner";
+          spinner.style.margin = "8px auto 0";
+          area.appendChild(spinner);
+        }
+        try {
+          const r = await fetch(`${API}/guard/${sessionId}/confirm`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ confirmed }),
+          });
+          if (!r.ok) {
+            const err = await r.text();
+            throw new Error(`Server error ${r.status}: ${err}`);
+          }
+          sessionState = await r.json();
+          renderDecision(sessionState);
+        } catch (e) {
+          btns.forEach((b) => {
+            b.disabled = false;
+            b.style.opacity = "1";
+          });
+          if (area) {
+            const s = area.querySelector(".spinner");
+            if (s) s.remove();
+          }
+          alert("Error: " + e.message);
+        }
+      }
+
+      // ── Helpers ──────────────────────────────────────────────────
+      function show(id) {
+        document.getElementById(id).classList.remove("hidden");
+      }
+      function hide(id) {
+        document.getElementById(id).classList.add("hidden");
+      }
+
+      checkHealth();
+    </script>
+  </body>
+</html>
