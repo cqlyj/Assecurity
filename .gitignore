@@ -15,10 +15,9 @@ wheels/
 # Database
 *.db
 
-# Audio test files
-*.wav
-*.webm
-*.mp3
+# Audio uploads (not the static UI assets)
+uploads/
+draft/*.wav
 
 # Model cache
 models/
