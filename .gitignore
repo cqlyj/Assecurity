@@ -25,3 +25,5 @@ models/
 # IDE
 .idea/
 .vscode/
+
+wav2vec2_checkpoints/
