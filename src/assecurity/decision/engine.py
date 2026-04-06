@@ -109,14 +109,18 @@ def compute_decision(
         )
 
     # Budget check (per-human via session_id)
-    if risk_budget_remaining is not None and amount > risk_budget_remaining:
-        warnings.append(f"Daily per-human risk budget: ${risk_budget_remaining:.0f} remaining.")
+    if amount > risk_budget_remaining:
+        warnings.append(
+            f"Daily per-human risk budget: ${risk_budget_remaining:.0f} remaining."
+        )
         if risk_budget_remaining <= 0:
             return ActionPermission(
                 action=DecisionAction.BLOCK,
                 limits=TransactionLimits(max_amount=0),
                 warnings=warnings
-                + ["Daily risk budget exhausted (tracked via World ID session_id). Try again tomorrow."],
+                + [
+                    "Daily risk budget exhausted (tracked via World ID session_id). Try again tomorrow."
+                ],
                 feedback="Blocked — daily per-human risk budget exhausted.",
             )
 
