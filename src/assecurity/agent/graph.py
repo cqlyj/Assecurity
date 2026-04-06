@@ -34,6 +34,7 @@ def route_after_decision(state: GuardState) -> str:
 
 # ── Build the graph ──────────────────────────────────────────
 
+
 def build_guard_graph() -> StateGraph:
     graph = StateGraph(GuardState)
 
@@ -48,10 +49,14 @@ def build_guard_graph() -> StateGraph:
     graph.set_entry_point("risk_assessment")
 
     # Conditional: after risk -> LOW goes to decision, MEDIUM/HIGH goes to questions
-    graph.add_conditional_edges("risk_assessment", route_after_risk, {
-        "decision": "decision",
-        "question_generation": "question_generation",
-    })
+    graph.add_conditional_edges(
+        "risk_assessment",
+        route_after_risk,
+        {
+            "decision": "decision",
+            "question_generation": "question_generation",
+        },
+    )
 
     # Questions generated -> need to wait for voice (will be resumed externally)
     # For the initial run, we stop after question_generation
@@ -64,10 +69,14 @@ def build_guard_graph() -> StateGraph:
     graph.add_edge("answer_evaluation", "decision")
 
     # After decision -> conditional: execute or end
-    graph.add_conditional_edges("decision", route_after_decision, {
-        "execution": "execution",
-        END: END,
-    })
+    graph.add_conditional_edges(
+        "decision",
+        route_after_decision,
+        {
+            "execution": "execution",
+            END: END,
+        },
+    )
 
     # Execution -> end
     graph.add_edge("execution", END)
@@ -86,6 +95,7 @@ def _get_graph():
 
 
 # ── Public API for the server ────────────────────────────────
+
 
 async def run_guard_session(
     session_id: str,
@@ -148,10 +158,14 @@ async def resume_with_audio(session: dict[str, Any], audio_path: str) -> dict[st
     graph_builder.set_entry_point("voice_processing")
     graph_builder.add_edge("voice_processing", "answer_evaluation")
     graph_builder.add_edge("answer_evaluation", "decision")
-    graph_builder.add_conditional_edges("decision", route_after_decision, {
-        "execution": "execution",
-        END: END,
-    })
+    graph_builder.add_conditional_edges(
+        "decision",
+        route_after_decision,
+        {
+            "execution": "execution",
+            END: END,
+        },
+    )
     graph_builder.add_edge("execution", END)
 
     resume_graph = graph_builder.compile()
@@ -161,7 +175,9 @@ async def resume_with_audio(session: dict[str, Any], audio_path: str) -> dict[st
     return _serialize_state(result)
 
 
-async def resume_with_identity(session: dict[str, Any], proof_payload: dict) -> dict[str, Any]:
+async def resume_with_identity(
+    session: dict[str, Any], proof_payload: dict
+) -> dict[str, Any]:
     """Resume a session after the user provides World ID proof.
 
     Verifies identity, loads reputation, then re-runs decision -> (execution?).
@@ -186,10 +202,14 @@ async def resume_with_identity(session: dict[str, Any], proof_payload: dict) -> 
     graph_builder.add_node("execution", execution_node)
 
     graph_builder.set_entry_point("decision")
-    graph_builder.add_conditional_edges("decision", route_after_decision, {
-        "execution": "execution",
-        END: END,
-    })
+    graph_builder.add_conditional_edges(
+        "decision",
+        route_after_decision,
+        {
+            "execution": "execution",
+            END: END,
+        },
+    )
     graph_builder.add_edge("execution", END)
 
     resume_graph = graph_builder.compile()
@@ -197,11 +217,15 @@ async def resume_with_identity(session: dict[str, Any], proof_payload: dict) -> 
     return _serialize_state(result)
 
 
-async def resume_with_confirmation(session: dict[str, Any], confirmed: bool) -> dict[str, Any]:
+async def resume_with_confirmation(
+    session: dict[str, Any], confirmed: bool
+) -> dict[str, Any]:
     """Resume after user confirms (or cancels) a decision requiring confirmation."""
     if not confirmed:
         session["decision"] = "BLOCK"
-        session["warnings"] = session.get("warnings", []) + ["User cancelled the action."]
+        session["warnings"] = session.get("warnings", []) + [
+            "User cancelled the action."
+        ]
         return _serialize_state(session)
 
     # If confirmed and decision was APPROVE, run execution
