@@ -10,7 +10,9 @@ import base64
 import json
 import logging
 import time
+from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import urlparse
 
 from eth_account import Account
 from eth_account.messages import encode_defunct
@@ -38,6 +40,7 @@ AGENTBOOK_ABI = [
 
 # ── Server-side: Verify incoming AgentKit headers ────────────
 
+
 def parse_agentkit_header(header_value: str) -> dict[str, Any]:
     """Parse the base64-encoded agentkit header into a structured payload."""
     decoded = base64.b64decode(header_value)
@@ -51,29 +54,31 @@ def validate_agentkit_message(
     max_age_ms: int = 300_000,
 ) -> dict[str, Any]:
     """Validate message binding, freshness, and nonce replay."""
-    from urllib.parse import urlparse
-
     errors: list[str] = []
 
     # Domain check — SIWE domains include the port (e.g. "localhost:8000")
     parsed_resource = urlparse(resource_uri)
     expected_host = parsed_resource.hostname or ""
     expected_port = parsed_resource.port
-    expected_domain = f"{expected_host}:{expected_port}" if expected_port else expected_host
+    expected_domain = (
+        f"{expected_host}:{expected_port}" if expected_port else expected_host
+    )
     if payload.get("domain") != expected_domain:
-        errors.append(f"Domain mismatch: expected {expected_domain}, got {payload.get('domain')}")
+        errors.append(
+            f"Domain mismatch: expected {expected_domain}, got {payload.get('domain')}"
+        )
 
     # URI check — compare hostnames (without port) for flexibility
     payload_parsed = urlparse(payload.get("uri", ""))
     if payload_parsed.hostname != expected_host:
-        errors.append(f"URI host mismatch: {payload_parsed.hostname} != {expected_host}")
+        errors.append(
+            f"URI host mismatch: {payload_parsed.hostname} != {expected_host}"
+        )
 
     # Freshness
     issued_at = payload.get("issuedAt")
     if issued_at:
         try:
-            from datetime import datetime, timezone
-
             issued_dt = datetime.fromisoformat(issued_at.replace("Z", "+00:00"))
             now = datetime.now(timezone.utc)
             age_ms = (now - issued_dt).total_seconds() * 1000
@@ -88,8 +93,6 @@ def validate_agentkit_message(
     expiration = payload.get("expirationTime")
     if expiration:
         try:
-            from datetime import datetime, timezone
-
             exp_dt = datetime.fromisoformat(expiration.replace("Z", "+00:00"))
             if datetime.now(timezone.utc) > exp_dt:
                 errors.append("Message has expired")
@@ -138,7 +141,10 @@ def verify_agentkit_signature(payload: dict[str, Any]) -> dict[str, Any]:
         expected = payload.get("address", "").lower()
         if recovered.lower() == expected:
             return {"valid": True, "address": recovered}
-        return {"valid": False, "error": f"Address mismatch: recovered {recovered}, expected {expected}"}
+        return {
+            "valid": False,
+            "error": f"Address mismatch: recovered {recovered}, expected {expected}",
+        }
     except Exception as e:
         return {"valid": False, "error": f"Signature verification failed: {e}"}
 
@@ -223,6 +229,7 @@ async def verify_agentkit_request(
 
 # ── Client-side: Sign requests for x402 services ────────────
 
+
 def sign_agentkit_message(
     domain: str,
     uri: str,
@@ -230,7 +237,7 @@ def sign_agentkit_message(
     chain_id: int = 480,
 ) -> dict[str, str]:
     """Sign a SIWE message with our agent wallet for accessing x402 services."""
-    private_key = settings.agent_wallet_private_key
+    private_key = settings.agent_wallet_private_key.get_secret_value()
     if not private_key:
         raise ValueError("AGENT_WALLET_PRIVATE_KEY not set")
 

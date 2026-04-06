@@ -237,7 +237,11 @@ async def resume_with_confirmation(
 
         resume_graph = graph_builder.compile()
         result = await resume_graph.ainvoke(session)
-        return _serialize_state(result)
+        serialized = _serialize_state(result)
+        serialized["confirmed"] = True
+        if "limits" in serialized and isinstance(serialized["limits"], dict):
+            serialized["limits"]["requires_confirmation"] = False
+        return serialized
 
     return _serialize_state(session)
 
