@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
@@ -207,40 +206,6 @@ async def answer_evaluation_node(state: GuardState) -> dict:
         "understanding_score": float(total),
         "dimension_scores": dimension_scores,
         "warnings": state.get("warnings", []),
-    }
-
-
-# ── Node: Identity Check ────────────────────────────────────
-
-async def identity_check_node(state: GuardState) -> dict:
-    identity_trust = state.get("identity_trust", "ANONYMOUS")
-    world_session_id = state.get("world_session_id")
-
-    if world_session_id and identity_trust == "VERIFIED_HUMAN":
-        from assecurity.db import get_reputation
-
-        rep = get_reputation(world_session_id)
-        daily_budget = 500.0
-        remaining = max(0, daily_budget - rep["risk_budget_used_today"])
-
-        append_audit(state["session_id"], "identity_checked", {
-            "trust": identity_trust,
-            "reputation": rep["score"],
-            "budget_remaining": remaining,
-        })
-
-        return {
-            "identity_trust": identity_trust,
-            "reputation_score": rep["score"],
-            "risk_budget_remaining": remaining,
-        }
-
-    append_audit(state["session_id"], "identity_checked", {"trust": "ANONYMOUS"})
-
-    return {
-        "identity_trust": "ANONYMOUS",
-        "reputation_score": 50.0,
-        "risk_budget_remaining": 500.0,
     }
 
 

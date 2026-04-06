@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 from langgraph.graph import END, StateGraph
@@ -11,40 +10,24 @@ from assecurity.agent.nodes import (
     answer_evaluation_node,
     decision_node,
     execution_node,
-    identity_check_node,
     question_generation_node,
     risk_assessment_node,
     voice_processing_node,
 )
 from assecurity.agent.state import GuardState
 
-log = logging.getLogger(__name__)
-
 
 # ── Routing functions ────────────────────────────────────────
 
+
 def route_after_risk(state: GuardState) -> str:
-    level = state.get("risk_level", "HIGH")
-    if level == "LOW":
+    if state.get("risk_level", "HIGH") == "LOW":
         return "decision"
     return "question_generation"
 
 
-def route_after_evaluation(state: GuardState) -> str:
-    score = state.get("understanding_score", 0)
-    risk = state.get("risk_level", "HIGH")
-    identity = state.get("identity_trust", "ANONYMOUS")
-
-    # If HIGH risk and low score and anonymous → identity check
-    if risk == "HIGH" and score < 40 and identity == "ANONYMOUS":
-        return "identity_check"
-
-    return "decision"
-
-
 def route_after_decision(state: GuardState) -> str:
-    decision = state.get("decision", "BLOCK")
-    if decision == "APPROVE":
+    if state.get("decision", "BLOCK") == "APPROVE":
         return "execution"
     return END
 
@@ -54,12 +37,10 @@ def route_after_decision(state: GuardState) -> str:
 def build_guard_graph() -> StateGraph:
     graph = StateGraph(GuardState)
 
-    # Add nodes
     graph.add_node("risk_assessment", risk_assessment_node)
     graph.add_node("question_generation", question_generation_node)
     graph.add_node("voice_processing", voice_processing_node)
     graph.add_node("answer_evaluation", answer_evaluation_node)
-    graph.add_node("identity_check", identity_check_node)
     graph.add_node("decision", decision_node)
     graph.add_node("execution", execution_node)
 
@@ -79,14 +60,8 @@ def build_guard_graph() -> StateGraph:
     # Voice processing -> answer evaluation
     graph.add_edge("voice_processing", "answer_evaluation")
 
-    # After evaluation -> conditional: identity check or decision
-    graph.add_conditional_edges("answer_evaluation", route_after_evaluation, {
-        "identity_check": "identity_check",
-        "decision": "decision",
-    })
-
-    # Identity check -> decision
-    graph.add_edge("identity_check", "decision")
+    # After evaluation -> decision (identity resolved before Q&A in v4.0 flow)
+    graph.add_edge("answer_evaluation", "decision")
 
     # After decision -> conditional: execute or end
     graph.add_conditional_edges("decision", route_after_decision, {
@@ -161,22 +136,18 @@ async def run_guard_session(
 async def resume_with_audio(session: dict[str, Any], audio_path: str) -> dict[str, Any]:
     """Resume a session after the user provides voice answers.
 
-    Runs: voice_processing -> answer_evaluation -> (identity_check?) -> decision -> (execution?)
+    In v4.0 flow, World ID is verified BEFORE this step.
+    Runs: voice_processing -> answer_evaluation -> decision -> (execution?)
     """
     graph_builder = StateGraph(GuardState)
     graph_builder.add_node("voice_processing", voice_processing_node)
     graph_builder.add_node("answer_evaluation", answer_evaluation_node)
-    graph_builder.add_node("identity_check", identity_check_node)
     graph_builder.add_node("decision", decision_node)
     graph_builder.add_node("execution", execution_node)
 
     graph_builder.set_entry_point("voice_processing")
     graph_builder.add_edge("voice_processing", "answer_evaluation")
-    graph_builder.add_conditional_edges("answer_evaluation", route_after_evaluation, {
-        "identity_check": "identity_check",
-        "decision": "decision",
-    })
-    graph_builder.add_edge("identity_check", "decision")
+    graph_builder.add_edge("answer_evaluation", "decision")
     graph_builder.add_conditional_edges("decision", route_after_decision, {
         "execution": "execution",
         END: END,
