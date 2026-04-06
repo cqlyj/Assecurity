@@ -35,6 +35,17 @@ def compute_decision(
 
     # ── MEDIUM risk ──────────────────────────────────────────
     if risk_level == "MEDIUM":
+        if not is_verified:
+            return ActionPermission(
+                action=DecisionAction.REQUIRE_IDENTITY,
+                limits=TransactionLimits(max_amount=0),
+                warnings=[
+                    "World ID 4.0 verification required for medium-risk actions.",
+                    "This binds your risk budget and reputation to your human identity via session_id.",
+                ],
+                feedback="Verify with World ID 4.0 to proceed (session proof required).",
+            )
+
         if understanding_score < 20:
             return ActionPermission(
                 action=DecisionAction.BLOCK,
@@ -50,7 +61,7 @@ def compute_decision(
             limits = compute_limits(
                 base_cap=200.0,
                 reputation_factor=reputation_factor,
-                is_verified=is_verified,
+                is_verified=True,
             )
             limits.requires_confirmation = True
             warnings.append(
@@ -69,7 +80,7 @@ def compute_decision(
         limits = compute_limits(
             base_cap=1000.0,
             reputation_factor=reputation_factor,
-            is_verified=is_verified,
+            is_verified=True,
         )
         warnings.append("This action carries moderate risk. Proceed with caution.")
         if limits.max_amount is not None and amount > limits.max_amount:
@@ -86,72 +97,55 @@ def compute_decision(
 
     # ── HIGH risk ────────────────────────────────────────────
 
-    # Budget check first
-    if (
-        is_verified
-        and risk_budget_remaining is not None
-        and amount > risk_budget_remaining
-    ):
-        warnings.append(f"Daily risk budget: ${risk_budget_remaining:.0f} remaining.")
+    if not is_verified:
+        return ActionPermission(
+            action=DecisionAction.REQUIRE_IDENTITY,
+            limits=TransactionLimits(max_amount=0),
+            warnings=[
+                "World ID 4.0 verification is mandatory for high-risk actions.",
+                "Your session_id ties per-human risk budgets and reputation to prevent sybil abuse.",
+            ],
+            feedback="Verify with World ID 4.0 to proceed (session proof required).",
+        )
+
+    # Budget check (per-human via session_id)
+    if risk_budget_remaining is not None and amount > risk_budget_remaining:
+        warnings.append(f"Daily per-human risk budget: ${risk_budget_remaining:.0f} remaining.")
         if risk_budget_remaining <= 0:
             return ActionPermission(
                 action=DecisionAction.BLOCK,
                 limits=TransactionLimits(max_amount=0),
                 warnings=warnings
-                + ["Daily risk budget exhausted. Try again tomorrow."],
-                feedback="Blocked — daily risk budget exhausted.",
+                + ["Daily risk budget exhausted (tracked via World ID session_id). Try again tomorrow."],
+                feedback="Blocked — daily per-human risk budget exhausted.",
             )
 
     if understanding_score < 40:
-        if not is_verified:
-            return ActionPermission(
-                action=DecisionAction.REQUIRE_IDENTITY,
-                limits=TransactionLimits(max_amount=0),
-                warnings=[
-                    "Your understanding score is too low for this high-risk action.",
-                    "Verify your identity with World ID to retry with additional attempts.",
-                ],
-                feedback="Blocked — insufficient understanding. Verify with World ID to retry.",
-            )
-        else:
-            return ActionPermission(
-                action=DecisionAction.BLOCK,
-                limits=TransactionLimits(max_amount=0),
-                warnings=[
-                    "Your understanding of this action's risks is insufficient.",
-                    "As a verified human, you may retry with a new set of questions.",
-                ],
-                feedback="Blocked — verified human, but understanding too low. Retry allowed.",
-            )
+        return ActionPermission(
+            action=DecisionAction.BLOCK,
+            limits=TransactionLimits(max_amount=0),
+            warnings=[
+                "Your understanding of this action's risks is insufficient.",
+                "As a verified human, you may retry with a new set of questions.",
+                f"Your reputation score: {reputation_score:.0f}/100 (affects future limits).",
+            ],
+            feedback="Blocked — verified human, but understanding too low. Retry allowed.",
+        )
 
     if understanding_score < 70:
-        if not is_verified:
-            limits = compute_limits(
-                base_cap=50.0, reputation_factor=reputation_factor, is_verified=False
-            )
-            warnings.append(
-                "High-risk action with moderate understanding — strict limits applied."
-            )
-        else:
-            limits = compute_limits(
-                base_cap=200.0, reputation_factor=reputation_factor, is_verified=True
-            )
-            warnings.append(
-                "High-risk action with moderate understanding — limits adjusted for verified human."
-            )
+        limits = compute_limits(
+            base_cap=200.0, reputation_factor=reputation_factor, is_verified=True
+        )
+        warnings.append(
+            "High-risk action with moderate understanding — limits adjusted for your reputation."
+        )
     else:
-        if not is_verified:
-            limits = compute_limits(
-                base_cap=200.0, reputation_factor=reputation_factor, is_verified=False
-            )
-            warnings.append("Good understanding demonstrated. Moderate limits applied.")
-        else:
-            limits = compute_limits(
-                base_cap=500.0, reputation_factor=reputation_factor, is_verified=True
-            )
-            warnings.append(
-                "Good understanding demonstrated by verified human. Light limits applied."
-            )
+        limits = compute_limits(
+            base_cap=500.0, reputation_factor=reputation_factor, is_verified=True
+        )
+        warnings.append(
+            f"Good understanding by verified human (reputation: {reputation_score:.0f}/100)."
+        )
 
     # Cap to remaining budget for verified users
     if is_verified and limits.max_amount is not None:
